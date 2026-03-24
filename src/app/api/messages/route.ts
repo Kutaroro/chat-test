@@ -1,0 +1,39 @@
+import { auth } from "@/app/lib/auth";
+import { getDb } from "@/app/lib/mongodb";
+import { username } from "better-auth/plugins";
+import { headers } from "next/dist/server/request/headers";
+import { NextRequest } from "next/dist/server/web/spec-extension/request";
+import { NextResponse } from "next/dist/server/web/spec-extension/response";
+
+export async function GET(){
+    const db =  await getDb();
+    const messages = await db.collection("messages").find().toArray();
+    return NextResponse.json(messages);
+}
+
+
+export async function POST(request: NextRequest){
+    const session = await auth.api.getSession({
+        headers: await headers(),
+    });
+    if (!session)
+        return NextResponse.json({error:"Non autorisé"}, {status:401});
+    
+
+    const {content} = await request.json();
+    if(!content) 
+        return NextResponse.json({error:"Message vide"}, {status:400});
+
+    const db = await getDb();
+    const message = {
+        content : content,
+        createdAt: new Date(),
+        userId: session.user.id,
+        username: session.user.name,
+    };
+
+    await db.collection("messages").insertOne(message);
+    return NextResponse.json(message, {status:201});
+
+
+}
